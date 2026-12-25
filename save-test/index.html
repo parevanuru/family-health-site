@@ -8,6 +8,7 @@
 <meta name="color-scheme" content="light dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://health.googleapis.com; base-uri 'none'; form-action 'none'">
 <title>Save test for Family health daily</title>
+<meta name="look" content="2">
 <style>
 :root{color-scheme:light dark;--ground:#edf2f4;--paper:#fff;--ink:#131c30;--mid:#566179;--rule:#dbe2e8;--wash:#e4eaef;--go:#3d4fc4;--on:#fff;--good:#157f4b;--bad:#bb1f3c;--warn:#8a5a00}
 @media (prefers-color-scheme:dark){:root{--ground:#0d1426;--paper:#151e35;--ink:#f3f3ec;--mid:#a3aec4;--rule:#28334f;--wash:#25304d;--go:#8b9bff;--on:#0d1426;--good:#5fd39b;--bad:#ff8093;--warn:#ffd166}}
@@ -36,6 +37,11 @@ li small{display:block;color:var(--mid);font-size:14px;overflow-wrap:anywhere}
 .pick{display:flex;gap:8px}
 .pick button{background:var(--wash);color:var(--ink);min-height:44px;font-weight:600}
 .pick button[aria-pressed=true]{background:var(--go);color:var(--on)}
+.pick{flex-wrap:wrap}
+#rows .pick button{padding:0 14px}
+details{margin-top:28px}
+summary{cursor:pointer;font-weight:700;padding:12px 0}
+#ways[hidden]{display:none}
 code{font:14px/1.5 ui-monospace,Menlo,monospace;background:var(--wash);border-radius:6px;padding:2px 6px}
 pre{font:13px/1.55 ui-monospace,Menlo,monospace;background:var(--wash);border-radius:10px;padding:12px;margin:0 0 12px;white-space:pre-wrap;overflow-wrap:anywhere}
 .note{border-left:4px solid var(--bad);padding:2px 0 2px 12px;margin:14px 0 0}
@@ -43,9 +49,37 @@ pre{font:13px/1.55 ui-monospace,Menlo,monospace;background:var(--wash);border-ra
 </head>
 <body>
 <main>
-<h1>Can the form save to Google Health?</h1>
-<p class="mid">This saves two tiny foods and one lifting note to your own account, reads them back, and removes them when you say so. It can't see anything else in your Google Health.</p>
+<h1>Which lifting note can you read?</h1>
+<p class="mid">This saves the same made up workout in four ways, so you can see which one the Google Health app shows with its sets.</p>
 <div id="alert" role="alert"></div>
+
+<section id="look">
+<h2>1. Save the four notes</h2>
+<button id="try">Save 4 lifting notes</button>
+<p id="trying" class="mid" role="status" style="margin:12px 0 0"></p>
+</section>
+<div id="ways" hidden>
+<section>
+<h2>2. Look in the Google Health app</h2>
+<p>On your phone, go to <b class="lookday">that day</b> and open the workout at each of these times. Each should say <b>Bench press</b> and <b>Shoulder press</b> with sets and weights.</p>
+<div id="rows"></div>
+</section>
+<section>
+<h2>3. Send me this</h2>
+<pre id="found"></pre>
+<button id="copyfound" class="quiet">Copy</button>
+</section>
+</div>
+<section id="tidy" hidden>
+<h2>4. Delete the test entries</h2>
+<p>This removes the four notes, and anything left from the first test.</p>
+<button id="deleteall" class="quiet">Delete the test entries</button>
+<p id="goneall" role="status" style="margin:12px 0 0"></p>
+</section>
+
+<details>
+<summary>The first test: can the form save at all?</summary>
+<p class="mid">This saves two tiny foods and one lifting note to your own account, reads them back, and removes them when you say so. It can't see anything else in your Google Health.</p>
 
 <section id="s1">
 <h2>1. Sign in</h2>
@@ -87,6 +121,7 @@ pre{font:13px/1.55 ui-monospace,Menlo,monospace;background:var(--wash);border-ra
 <pre id="result"></pre>
 <button id="copy" class="quiet">Copy</button>
 </section>
+</details>
 </main>
 
 <script>
@@ -104,7 +139,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const random = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => (b % 36).toString(36)).join("");
 
 /* what the test has found so far. It survives the trips to Google and back */
-let T = kept("run") || {};
+let T = kept("run") || {}, L = kept("look") || {};
 const keep = () => { kept("run", T); draw(); };
 const say = (key, state, text, more = "") => { T.checks = (T.checks || []).filter(c => c.key !== key); T.checks.push({key, state, text, more}); keep(); };
 
@@ -129,6 +164,17 @@ function draw() {
     b.onclick = () => { T.seen = {...T.seen, [p.dataset.q]: a}; keep(); }; return b;
   }));
   $("result").textContent = result();
+  $("ways").hidden = !L.day; $("tidy").hidden = !saved && !(L.day && T.deleted); $("deleteall").disabled = !saved; $("goneall").textContent = T.deleted || "";
+  $("try").textContent = L.day ? "Save them again" : "Save 4 lifting notes"; $("try").disabled = !!L.day && saved;
+  for (const e of document.querySelectorAll(".lookday")) e.textContent = L.day || "that day";
+  $("rows").replaceChildren(...WAYS.map(w => {
+    const d = document.createElement("div"), t = document.createElement("p"), b = document.createElement("b"), g = document.createElement("div");
+    d.className = "ask"; g.className = "pick"; b.textContent = w.at; t.append(b); d.append(t, g);
+    g.append(...["Sets show", "No sets", "Not there"].map(a => { const o = document.createElement("button"); o.type = "button"; o.textContent = a; o.setAttribute("aria-label", `${w.at}: ${a}`); o.setAttribute("aria-pressed", String((L.seen || {})[w.at] === a));
+      o.onclick = () => { L.seen = {...L.seen, [w.at]: a}; kept("look", L); draw(); }; return o; }));
+    return d;
+  }));
+  $("found").textContent = [`Lifting notes, ${L.day || ""}`, ...WAYS.map(w => `${w.at} (${w.how}): ${(L.seen || {})[w.at] || "not answered"}`), ...(L.back || [])].join("\n");
 }
 function result() {
   const seen = T.seen || {}, word = {good: "works", bad: "FAILED", warn: "note"};
@@ -138,6 +184,38 @@ function result() {
 }
 function alarm(text) {
   const p = document.createElement("p"); p.className = "note"; p.textContent = text; $("alert").replaceChildren(p); $("busy").textContent = ""; draw();
+}
+
+/* ---------- the same workout, four ways ---------- */
+const SETS = "Bench press, 95 lbs, 3 sets of 8.\nShoulder press, 40 lbs, 3 sets of 10.";
+const WAYS = [
+  {at: "9:00 AM", hour: 9, min: 30, how: "30 minutes, app wording", note: () => SETS + "\n30 minute session."},
+  {at: "10:00 AM", hour: 10, min: 1, how: "1 minute, app wording", note: () => SETS},
+  {at: "11:00 AM", hour: 11, min: 1, how: "1 minute, app wording, date last", note: day => `${SETS}\nTest log for ${day}.`},
+  {at: "12:00 PM", hour: 12, min: 1, how: "1 minute, our wording", note: day => `Test log for ${day}\nBench press: 3x8 at 95 lb\nShoulder press: 3x10 at 40 lb`}];
+const signFor = next => goSignIn(next, kept("who") ? "none" : "select_account");
+async function look() {
+  $("try").disabled = true; $("alert").replaceChildren(); $("trying").textContent = "Saving.";
+  try {
+    const day = new Date(); if (day.getHours() * 60 + day.getMinutes() < 725) day.setDate(day.getDate() - 1);   // all four have to be over already
+    const iso = [day.getFullYear(), day.getMonth() + 1, day.getDate()].map(n => String(n).padStart(2, "0")).join("-"), id = "fhlook-" + random(8), notes = [];
+    T.deleted = ""; L = {}; kept("look", L);
+    for (const w of WAYS) {
+      const at = new Date(day); at.setHours(w.hour, 0, 0, 0); const text = w.note(iso); notes.push(text);
+      await create(WORK, {name: `${WORK}/${id}-${w.hour}`, dataSource: {recordingMethod: "MANUAL"}, exercise: {interval: span(at, w.min), exerciseType: "STRENGTH_TRAINING", displayName: "Strength training", metricsSummary: {}, notes: text}});
+    }
+    L.day = day.toLocaleDateString("en-US", {weekday: "long", month: "long", day: "numeric"});
+    try {                                              // what came back, and any double that a lost answer left behind
+      const mine = ((await call(WORK + "?pageSize=25")).dataPoints || []).filter(p => notes.includes((p.exercise || {}).notes));
+      T.names = [...new Set([...T.names.map(last), ...mine.map(p => last(p.name))])].map(n => T.names.find(x => last(x) === n) || mine.find(p => last(p.name) === n).name);
+      L.back = [`Read back: ${new Set(mine.map(p => p.exercise.notes)).size} of 4, called ${[...new Set(mine.map(p => p.exercise.displayName))].join(" and ") || "nothing"}`];
+    } catch (e) { if (e.status === 401) throw e; L.back = ["Read back: " + tell(e)]; }
+    kept("look", L); keep(); $("trying").textContent = "Saved. Give the app a minute, then pull down to refresh.";
+  } catch (e) {
+    keep(); $("try").disabled = false; $("trying").textContent = "";
+    if (e.status === 401) return signFor("look");
+    alarm("Google did not save them: " + tell(e));
+  }
 }
 
 /* ---------- signing in ---------- */
@@ -267,12 +345,12 @@ async function run() {
 }
 function finish() { T.done = true; $("busy").textContent = ""; keep(); }
 async function clear() {
-  $("gone").textContent = "Deleting.";
+  $("gone").textContent = $("goneall").textContent = "Deleting."; $("deleteall").disabled = true;
   try {
     const names = T.names || [];
     await remove("users/me/dataTypes/-", names).catch(async e => {
       if (e.status === 401) throw e;                 // some accounts may not allow both kinds in one go
-      for (const kind of [FOOD, WORK]) { const some = names.filter(n => n.includes(kind.split("/")[3])); if (some.length) await remove(kind, some); }
+      for (const n of names) await remove(n.split("/dataPoints/")[0].replace(/^users\/[^/]+/, "users/me") + "/dataPoints", [n]).catch(x => { if (x.status !== 404) throw x; });   // 404: already deleted in the app
     });
     T.names = []; T.deleted = "The test entries are deleted.";
   } catch (e) {
@@ -286,20 +364,23 @@ const SAID = {access_denied: "Google says permission was not given. Sign in agai
   interaction_required: "Google wants to ask you something first", login_required: "Google wants you to sign in again", consent_required: "Google wants your permission again", account_selection_required: "Google wants you to pick the account"};
 async function start() {
   $("signin").onclick = () => goSignIn("run", "select_account");
-  $("delete").onclick = clear;
+  $("delete").onclick = $("deleteall").onclick = clear;
+  $("try").onclick = () => tab("token") && tab("token").until > Date.now() ? look() : signFor("look");
+  $("copyfound").onclick = async () => { try { await navigator.clipboard.writeText($("found").textContent); $("copyfound").textContent = "Copied"; } catch { getSelection().selectAllChildren($("found")); $("copyfound").textContent = "Selected, now copy it"; } };
   $("copy").onclick = async () => { try { await navigator.clipboard.writeText(result()); $("copy").textContent = "Copied"; } catch { const s = getSelection(), r = document.createRange(); r.selectNodeContents($("result")); s.removeAllRanges(); s.addRange(r); $("copy").textContent = "Selected, now copy it"; } };
-  if (!/^\d+-[\w]+\.apps\.googleusercontent\.com$/.test(CLIENT)) { $("signin").disabled = true; return alarm("This page is not set up yet. Run ./setup_saving.sh on your Mac first."); }
-  const a = readAnswer(); draw();
+  if (!/^\d+-[\w]+\.apps\.googleusercontent\.com$/.test(CLIENT)) { $("signin").disabled = $("try").disabled = true; return alarm("This page is not set up yet. Run ./setup_saving.sh on your Mac first."); }
+  const a = readAnswer(); draw(); if (a && ["run", "quick"].includes(a.next)) document.querySelector("details").open = true;
   if (!a) return;
   if (a.error) {
     if (a.next === "quick") { say("quick", "warn", "The quick sign in needs a tap", SAID[a.error] || a.error); return finish(); }
-    if (a.next === "delete") return goSignIn("delete", "select_account");
+    if (SAID[a.error] && a.error.endsWith("_required") && ["delete", "look"].includes(a.next)) return goSignIn(a.next, "select_account");
     if (a.error === "boxes") return alarm(`The box for ${a.missing.join(" and ")} was not ticked. Sign in again and tick every box.`);
     return alarm(SAID[a.error] || "Google answered: " + a.error);
   }
   try {
     if (a.next === "quick") { say("quick", "good", "The quick sign in works without any screens"); return finish(); }
     if (a.next === "delete") return await clear();
+    if (a.next === "look") return await look();
     await run();
   } catch (e) {
     if (e instanceof WrongAccount) { T = {names: T.names}; keep(); return alarm("That Google account has no Google Health. Sign in again and pick the one your Fitbit uses."); }
