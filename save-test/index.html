@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://health.googleapis.com; base-uri 'none'; form-action 'none'">
+<title>Save test for Family health daily</title>
+<style>
+:root{color-scheme:light dark;--ground:#edf2f4;--paper:#fff;--ink:#131c30;--mid:#566179;--rule:#dbe2e8;--wash:#e4eaef;--go:#3d4fc4;--on:#fff;--good:#157f4b;--bad:#bb1f3c;--warn:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--ground:#0d1426;--paper:#151e35;--ink:#f3f3ec;--mid:#a3aec4;--rule:#28334f;--wash:#25304d;--go:#8b9bff;--on:#0d1426;--good:#5fd39b;--bad:#ff8093;--warn:#ffd166}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 17px/1.5 "Helvetica Neue",Arial,sans-serif}
+main{max-width:620px;margin:0 auto;padding:28px 18px 72px}
+h1{font-size:28px;line-height:1.15;margin:0 0 10px}
+h2{font-size:20px;line-height:1.25;margin:0 0 6px}
+p{margin:0 0 12px}
+.mid{color:var(--mid)}
+section{background:var(--paper);border-radius:16px;padding:18px;margin-top:14px}
+section.off{opacity:.5}
+section.off>*:not(h2){display:none}
+button{font:inherit;font-weight:700;color:var(--on);background:var(--go);border:0;border-radius:24px;min-height:48px;padding:0 22px;cursor:pointer}
+button.quiet{background:var(--wash);color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--go);outline-offset:3px}
+ul{list-style:none;margin:12px 0 0;padding:0}
+li{display:grid;grid-template-columns:64px 1fr;gap:10px;padding:9px 0;border-top:1px solid var(--rule)}
+li b{font-size:15px;line-height:1.7}
+li small{display:block;color:var(--mid);font-size:14px;overflow-wrap:anywhere}
+.good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.ask{border-top:1px solid var(--rule);padding:12px 0}
+.ask p{margin:0 0 8px}
+.pick{display:flex;gap:8px}
+.pick button{background:var(--wash);color:var(--ink);min-height:44px;font-weight:600}
+.pick button[aria-pressed=true]{background:var(--go);color:var(--on)}
+code{font:14px/1.5 ui-monospace,Menlo,monospace;background:var(--wash);border-radius:6px;padding:2px 6px}
+pre{font:13px/1.55 ui-monospace,Menlo,monospace;background:var(--wash);border-radius:10px;padding:12px;margin:0 0 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.note{border-left:4px solid var(--bad);padding:2px 0 2px 12px;margin:14px 0 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Can the form save to Google Health?</h1>
+<p class="mid">This saves two tiny foods and one lifting note to your own account, reads them back, and removes them when you say so. It can't see anything else in your Google Health.</p>
+<div id="alert" role="alert"></div>
+
+<section id="s1">
+<h2>1. Sign in</h2>
+<p>Pick the Google account your Fitbit uses. If Google says the app isn't verified, tap <b>Advanced</b>, then the <b>Go to</b> link. Tick every box.</p>
+<button id="signin">Sign in with Google</button>
+</section>
+
+<section id="s2" class="off">
+<h2>2. Save and read back</h2>
+<p class="mid" id="busy" role="status"></p>
+<ul id="checks"></ul>
+</section>
+
+<section id="s3" class="off">
+<h2>3. Look in the Google Health app</h2>
+<p>On your phone, open Google Health. Give it a minute, then pull down to refresh.</p>
+<div class="ask"><p>Do you see <b>Test oats</b> and <b>Test coffee</b> under Breakfast for <span class="day">that day</span>?</p><div class="pick" data-q="food"></div></div>
+<div class="ask"><p>Do you see a workout called <b>Lifting log test</b>?</p><div class="pick" data-q="lift"></div></div>
+<div class="ask"><p>When you open that workout, can you read the note with <b>8 reps at 100 lb</b>?</p><div class="pick" data-q="note"></div></div>
+</section>
+
+<section id="s4" class="off">
+<h2>4. Check the daily job</h2>
+<p>On your Mac, in the project folder, run this before you delete anything:</p>
+<pre>./check_saving.sh</pre>
+<p class="mid">Your account code is <code id="code">not known yet</code>. The Mac should show the same one.</p>
+</section>
+
+<section id="s5" class="off">
+<h2>5. Delete the test entries</h2>
+<p>Do this after step 4.</p>
+<button id="delete" class="quiet">Delete the test entries</button>
+<p id="gone" role="status" style="margin:12px 0 0"></p>
+</section>
+
+<section id="s6" class="off">
+<h2>6. Send me the result</h2>
+<p>Copy this into the chat, together with what the Mac printed. It has no health data and no sign in details.</p>
+<pre id="result"></pre>
+<button id="copy" class="quiet">Copy</button>
+</section>
+</main>
+
+<script>
+"use strict";
+/* No outside scripts run here. Google sends the sign in back in the address of this page, it is read once, wiped from the
+   address bar, and kept only until this tab closes. */
+const CLIENT = "783025353185-3rne6uhmaq2ts6063k1iibq5qf8msvpj.apps.googleusercontent.com";
+const API = "https://health.googleapis.com/v4/", SCOPE = "https://www.googleapis.com/auth/googlehealth.";
+const NEED = {"nutrition.writeonly": "food", "activity_and_fitness.writeonly": "activity"};
+const HERE = location.origin + location.pathname.replace(/index\.html$/, "");   // must match the address saved in Google Cloud
+const $ = id => document.getElementById(id);
+const box = (store, k, v) => { try { if (v === undefined) return JSON.parse(store.getItem("fh-save-test:" + k)); v === null ? store.removeItem("fh-save-test:" + k) : store.setItem("fh-save-test:" + k, JSON.stringify(v)); } catch { return null; } };
+const tab = (k, v) => box(sessionStorage, k, v), kept = (k, v) => box(localStorage, k, v);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const random = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => (b % 36).toString(36)).join("");
+
+/* what the test has found so far. It survives the trips to Google and back */
+let T = kept("run") || {};
+const keep = () => { kept("run", T); draw(); };
+const say = (key, state, text, more = "") => { T.checks = (T.checks || []).filter(c => c.key !== key); T.checks.push({key, state, text, more}); keep(); };
+
+function draw() {
+  $("checks").replaceChildren(...(T.checks || []).map(c => {
+    const li = document.createElement("li"), b = document.createElement("b"), d = document.createElement("div"), s = document.createElement("small");
+    b.textContent = {good: "Works", bad: "Failed", warn: "Note"}[c.state]; b.className = c.state; d.textContent = c.text; s.textContent = c.more;
+    if (c.more) d.append(s); li.append(b, d); return li;
+  }));
+  const saved = (T.names || []).length > 0;
+  $("s2").classList.toggle("off", !(T.checks || []).length && !$("busy").textContent);
+  for (const id of ["s3", "s4"]) $(id).classList.toggle("off", !T.done || !saved);
+  $("s5").classList.toggle("off", !T.done || !(saved || T.deleted));
+  $("s6").classList.toggle("off", !T.done);
+  $("code").textContent = T.code || "not known yet";
+  for (const e of document.querySelectorAll(".day")) e.textContent = T.day || "today";
+  $("delete").disabled = !saved;
+  $("gone").textContent = T.deleted || "";
+  $("signin").textContent = T.done ? "Run the test again" : "Sign in with Google";
+  for (const p of document.querySelectorAll(".pick")) p.replaceChildren(...["Yes", "No"].map(a => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = a; b.setAttribute("aria-pressed", String((T.seen || {})[p.dataset.q] === a));
+    b.onclick = () => { T.seen = {...T.seen, [p.dataset.q]: a}; keep(); }; return b;
+  }));
+  $("result").textContent = result();
+}
+function result() {
+  const seen = T.seen || {}, word = {good: "works", bad: "FAILED", warn: "note"};
+  return ["Save test, " + (T.at || ""), ...(T.checks || []).map(c => `${word[c.state]}: ${c.text}${c.more ? " | " + c.more : ""}`),
+    `In the app, food: ${seen.food || "not answered"}; lifting: ${seen.lift || "not answered"}; note readable: ${seen.note || "not answered"}`,
+    `Account code: ${T.code || "unknown"}`, ...(T.deleted ? [T.deleted] : [])].join("\n");
+}
+function alarm(text) {
+  const p = document.createElement("p"); p.className = "note"; p.textContent = text; $("alert").replaceChildren(p); $("busy").textContent = ""; draw();
+}
+
+/* ---------- signing in ---------- */
+function goSignIn(next, prompt) {
+  const state = random(24), nonce = random(24);
+  tab("trip", {state, nonce, next, prompt});
+  const q = new URLSearchParams({client_id: CLIENT, redirect_uri: HERE, response_type: "token id_token", state, nonce, prompt,
+    scope: "openid " + Object.keys(NEED).map(s => SCOPE + s).join(" ")});
+  if (prompt === "none" && kept("who")) q.set("login_hint", kept("who"));   // which account, so Google does not have to ask
+  location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + q);
+}
+function readAnswer() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (!q.has("state") && !q.has("error")) return null;
+  history.replaceState(null, "", location.pathname);
+  const trip = tab("trip"); tab("trip", null);
+  if (!trip || q.get("state") !== trip.state) return {error: "mixed"};
+  if (q.get("error")) return {error: q.get("error"), next: trip.next};
+  let who = null;
+  try { const c = JSON.parse(atob(q.get("id_token").split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); if (c.nonce !== trip.nonce || c.aud !== CLIENT) return {error: "mixed"}; who = c.sub; } catch { /* no account hint then */ }
+  if (who) kept("who", who);
+  const given = (q.get("scope") || "").split(" "), missing = Object.keys(NEED).filter(s => !given.includes(SCOPE + s)).map(s => NEED[s]);
+  if (missing.length) return {error: "boxes", missing, next: trip.next};
+  tab("token", {t: q.get("access_token"), until: Date.now() + (Number(q.get("expires_in")) || 3600) * 1000 - 60000});
+  return {next: trip.next};
+}
+
+/* ---------- talking to Google Health ---------- */
+class Refused extends Error { constructor(status, reason, text) { super(text); this.status = status; this.reason = reason; } }
+async function call(path, body) {
+  const token = tab("token");
+  if (!token || token.until < Date.now()) throw new Refused(401, "EXPIRED", "The sign in ran out");
+  for (let turn = 0; ; turn++) {
+    let r, j;
+    try { r = await fetch(API + path, {method: body ? "POST" : "GET", headers: {Authorization: "Bearer " + token.t, ...(body ? {"Content-Type": "application/json"} : {})}, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30000)}); }
+    catch (e) { if (turn < 2) { await wait(1500 * (turn + 1)); continue; } throw new Refused(0, e.name, "No answer from Google Health"); }
+    try { j = await r.json(); } catch { j = {}; }
+    if (r.ok) return j;
+    if ((r.status === 429 || r.status >= 500) && turn < 2) { await wait(2000 * (turn + 1)); continue; }
+    const e = j.error || {}, why = (e.details || []).map(d => d.reason).filter(Boolean)[0] || e.status || "";
+    throw new Refused(r.status, why, String(e.message || "").slice(0, 220));
+  }
+}
+class WrongAccount extends Error {}
+const tell = e => e instanceof Refused ? [e.status ? "HTTP " + e.status : "", e.reason, e.message].filter(Boolean).join(", ") : String(e);
+const last = name => String(name || "").split("/").pop();
+const FOOD = "users/me/dataTypes/nutrition-log/dataPoints", WORK = "users/me/dataTypes/exercise/dataPoints";
+async function create(kind, point, again) {
+  let op;
+  try { op = await call(kind, point); }
+  catch (e) {                                          // a lost answer: the first try did save it, so the repeat is refused
+    if (again || e.status !== 409) throw e;
+    try { op = {response: await call(point.name)}; } catch { throw e; }
+  }
+  if (op.error) throw new Refused(op.error.code || 0, "", op.error.message || "Google did not say why");
+  const name = (op.response || {}).name || (op.done === false ? point.name : null);
+  if (!name) throw new Refused(0, "", "Google said yes but gave no entry back");
+  T.names = [...new Set([...(T.names || []), name])]; keep();
+  return name;
+}
+async function read(name, ok) {                       // a new entry can take a few seconds to show up
+  let p, e;
+  for (let i = 0; i < 6; i++) { try { p = await call(name); e = null; if (!ok || ok(p)) return p; } catch (x) { e = x; if (x.status === 401) throw x; } await wait(2500); }
+  if (e) throw e; return p;
+}
+const remove = (kind, names) => call(kind + ":batchDelete", {names});
+const offset = d => -d.getTimezoneOffset() * 60 + "s";
+const span = (d, min) => { const e = new Date(+d + min * 60000); return {startTime: d.toISOString(), endTime: e.toISOString(), startUtcOffset: offset(d), endUtcOffset: offset(e)}; };
+const grams = g => ({grams: g});
+const near = (a, b) => Math.abs(Number(a) - b) < 1e-6;
+
+async function run() {
+  const now = new Date(), eight = new Date(now); eight.setHours(8, 0, 0, 0);
+  const at = eight < now ? eight : new Date(+now - 20 * 60000), id = "fhtest-" + random(8);
+  const left = (T.names || []).slice();
+  T = {names: left, at: now.toLocaleString("en-US", {dateStyle: "medium", timeStyle: "short"}), day: at.toLocaleDateString("en-US", {weekday: "long", month: "long", day: "numeric"}), checks: []}; keep();
+  const busy = t => { $("busy").textContent = t; draw(); };
+  busy("Saving. This takes up to a minute.");
+  const step = async (key, text, fn, other) => { try { const more = await fn(); say(key, "good", text, more || ""); return true; } catch (e) { if (e.status === 401) throw e; if (other) other(e); say(key, "bad", text, tell(e)); return false; } };
+  say("in", "good", "Signed in from the web page");
+  await step("who", "This account has Google Health", async () => {
+    const i = await call("users/me/identity");
+    const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(i.healthUserId))));
+    T.code = [...h].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 6);
+  }, e => { if (e.reason === "ACCOUNT_NOT_LINKED") throw new WrongAccount(); });
+  if (left.length) try { await remove("users/me/dataTypes/-", left); T.names = []; } catch { /* the delete button tries again */ }
+
+  const food = (n, name, kcal, p, c, f, mg) => ({name: `${FOOD}/${id}-${n}`, dataSource: {recordingMethod: "MANUAL"}, nutritionLog: {interval: span(at, 1), mealType: "BREAKFAST", foodDisplayName: name, energy: {kcal},
+    totalCarbohydrate: grams(c), totalFat: grams(f), nutrients: [{nutrient: "PROTEIN", quantity: grams(p)}, ...(mg ? [{nutrient: "CAFFEINE", quantity: grams(mg / 1000)}] : [])]}});
+  const oats = food("oats", "Test oats", 3, .1, .5, .1), coffee = food("coffee", "Test coffee", 2, .1, 0, 0, 95);
+  let oatsName, coffeeName, liftName;
+  await step("food", "Saved a food", async () => { oatsName = await create(FOOD, oats); return last(oatsName) === id + "-oats" ? "Google kept our ID" : "Google gave it its own ID"; });
+  await step("coffee", "Saved a coffee at the same time and meal", async () => { coffeeName = await create(FOOD, coffee); });
+  if (coffeeName) await step("caffeine", "The coffee came back with its caffeine", async () => {
+    const v = (await read(coffeeName)).nutritionLog || {}, mg = ((v.nutrients || []).find(n => n.nutrient === "CAFFEINE") || {}).quantity;
+    if (!mg || !near(mg.grams, .095)) throw new Error("Sent 95 mg, got " + (mg ? mg.grams * 1000 + " mg" : "none") + " back");
+    if (v.mealType !== "BREAKFAST" || !near((v.energy || {}).kcal, 2)) throw new Error("The meal or the calories changed: " + v.mealType + ", " + (v.energy || {}).kcal);
+    return "95 mg, Breakfast, 2 calories";
+  });
+  if (oatsName) await step("twice", "Saving the same food twice counts once", async () => {
+    let how;
+    try { const again = await create(FOOD, oats, true); how = again === oatsName ? "Google gave back the first one" : null; } catch (e) { if (e.status === 401) throw e; if (!(e.status === 409 || /ALREADY|exist/i.test(e.reason + e.message))) throw e; how = "Google refused the second one"; }
+    await wait(2000);
+    const n = ((await call(FOOD + "?pageSize=100")).dataPoints || []).filter(p => (p.nutritionLog || {}).foodDisplayName === "Test oats" && Date.parse(p.nutritionLog.interval.startTime) === +at).length;
+    if (n > 1 || !how) throw new Error(`There are ${n} copies now, so the form has to guard against double taps itself`);
+    return how;
+  });
+  const lift = (n, reps) => ({name: `${WORK}/${id}-${n}`, dataSource: {recordingMethod: "MANUAL"}, exercise: {interval: span(at, 1), exerciseType: "OTHER", displayName: "Lifting log test", metricsSummary: {}, notes: `Family health test\nBench press: 8 reps at 95 lb, ${reps}`}});
+  await step("lift", "Saved a lifting note", async () => { liftName = await create(WORK, lift("lift", "8 reps at 95 lb")); });
+  if (liftName) await step("title", "The workout kept its own name and note", async () => {
+    const x = (await read(liftName)).exercise || {};
+    if (!/Bench press: 8 reps at 95 lb/.test(x.notes || "")) throw new Error("The note came back as: " + (x.notes || "nothing"));
+    if (x.displayName !== "Lifting log test") throw new Error("Google renamed it to: " + x.displayName);
+    return "Type " + x.exerciseType;
+  });
+  if (liftName) await step("fix", "Fixed a mistake by deleting it and saving it again", async () => {
+    await remove(WORK, [liftName]); T.names = T.names.filter(n => n !== liftName); keep(); await wait(2000);
+    let how = "with the same ID";
+    try { liftName = await create(WORK, lift("lift", "8 reps at 100 lb")); } catch (e) { if (e.status === 401) throw e; how = "only with a new ID (" + tell(e) + ")"; liftName = await create(WORK, lift("lift-b", "8 reps at 100 lb")); }
+    const x = (await read(liftName, p => /100 lb/.test((p.exercise || {}).notes || ""))).exercise || {};
+    if (!/100 lb/.test(x.notes || "")) throw new Error("The old note is still there");
+    return how;
+  });
+  busy("Trying the quick sign in. The page reloads once.");
+  await wait(600);
+  goSignIn("quick", "none");
+}
+function finish() { T.done = true; $("busy").textContent = ""; keep(); }
+async function clear() {
+  $("gone").textContent = "Deleting.";
+  try {
+    const names = T.names || [];
+    await remove("users/me/dataTypes/-", names).catch(async e => {
+      if (e.status === 401) throw e;                 // some accounts may not allow both kinds in one go
+      for (const kind of [FOOD, WORK]) { const some = names.filter(n => n.includes(kind.split("/")[3])); if (some.length) await remove(kind, some); }
+    });
+    T.names = []; T.deleted = "The test entries are deleted.";
+  } catch (e) {
+    if (e.status === 401) return goSignIn("delete", "none");
+    T.deleted = "Not deleted: " + tell(e) + ". Try again, or delete them in the Google Health app.";
+  }
+  keep();
+}
+
+const SAID = {access_denied: "Google says permission was not given. Sign in again and allow it.", mixed: "That answer belonged to an older sign in. Please try again.",
+  interaction_required: "Google wants to ask you something first", login_required: "Google wants you to sign in again", consent_required: "Google wants your permission again", account_selection_required: "Google wants you to pick the account"};
+async function start() {
+  $("signin").onclick = () => goSignIn("run", "select_account");
+  $("delete").onclick = clear;
+  $("copy").onclick = async () => { try { await navigator.clipboard.writeText(result()); $("copy").textContent = "Copied"; } catch { const s = getSelection(), r = document.createRange(); r.selectNodeContents($("result")); s.removeAllRanges(); s.addRange(r); $("copy").textContent = "Selected, now copy it"; } };
+  if (!/^\d+-[\w]+\.apps\.googleusercontent\.com$/.test(CLIENT)) { $("signin").disabled = true; return alarm("This page is not set up yet. Run ./setup_saving.sh on your Mac first."); }
+  const a = readAnswer(); draw();
+  if (!a) return;
+  if (a.error) {
+    if (a.next === "quick") { say("quick", "warn", "The quick sign in needs a tap", SAID[a.error] || a.error); return finish(); }
+    if (a.next === "delete") return goSignIn("delete", "select_account");
+    if (a.error === "boxes") return alarm(`The box for ${a.missing.join(" and ")} was not ticked. Sign in again and tick every box.`);
+    return alarm(SAID[a.error] || "Google answered: " + a.error);
+  }
+  try {
+    if (a.next === "quick") { say("quick", "good", "The quick sign in works without any screens"); return finish(); }
+    if (a.next === "delete") return await clear();
+    await run();
+  } catch (e) {
+    if (e instanceof WrongAccount) { T = {names: T.names}; keep(); return alarm("That Google account has no Google Health. Sign in again and pick the one your Fitbit uses."); }
+    if (e.status === 401) return alarm("Google did not accept the sign in: " + tell(e) + ". Please sign in again.");
+    say("other", "bad", "Something unexpected happened", tell(e)); finish();
+  }
+}
+start();
+</script>
+</body>
+</html>
